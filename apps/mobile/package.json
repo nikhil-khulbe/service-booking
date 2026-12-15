@@ -8,7 +8,8 @@
     "android": "expo run:android",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "export:check": "expo export --platform android --output-dir dist"
+    "export:check": "expo export --platform android --output-dir dist",
+    "export:web": "expo export --platform web --output-dir dist-web"
   },
   "dependencies": {
     "@fixo/shared": "*",

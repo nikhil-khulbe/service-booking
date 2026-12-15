@@ -14,11 +14,11 @@ The code is written. These are the steps only you can do. Do them top to bottom;
 
 | Done | # | What you do | How long | Give Claude | Then Claude does |
 | --- | --- | --- | --- | --- | --- |
-| [ ] | 1 | **Create an empty GitHub repo** (github.com, New repository, name it `fixo`, private is fine, do NOT add a README). | 2 min | The repo URL | Makes the first commit and pushes, then watches the first CI run and fixes whatever fails (it has never run) |
-| [ ] | 2 | **Sign up at razorpay.com**, stay in **Test Mode**, open Settings, API Keys, Generate Test Key. Keep the Key Id and Key Secret somewhere safe. | 10 min | Only the Key Id (starts `rzp_test_`). Not the secret. | Puts the Key Id in the app config |
-| [ ] | 3 | **Sign up at neon.tech**, create a project, copy the **direct** connection string (turn off the "pooled connection" switch; the host must not contain `-pooler`). | 5 min | Nothing. Keep the string for step 4. | Nothing yet |
-| [ ] | 4 | **Sign up at render.com**, New, Blueprint, pick the GitHub repo. It reads `render.yaml` and asks for four values: `DATABASE_URL` (the Neon string), `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET` (make up a long random string now and remember it for step 5). | 15 min | The service URL, like `https://fixo-api.onrender.com` | Checks `/health`, runs the seed against Neon, fixes any deploy errors |
-| [ ] | 5 | **Register the webhook in Razorpay**: Settings, Webhooks, Add. URL = `<your Render URL>/payments/webhook`, secret = the same string as in step 4, event = `payment.captured` only. | 5 min | Nothing | Nothing |
+| [x] | 1 | **Create an empty GitHub repo** (github.com, New repository, name it `fixo`, private is fine, do NOT add a README). | 2 min | The repo URL | Makes the first commit and pushes, then watches the first CI run and fixes whatever fails (it has never run) |
+| [x] | 2 | **Sign up at razorpay.com**, stay in **Test Mode**, open Settings, API Keys, Generate Test Key. Keep the Key Id and Key Secret somewhere safe. | 10 min | Only the Key Id (starts `rzp_test_`). Not the secret. | Puts the Key Id in the app config |
+| [x] | 3 | **Sign up at neon.tech**, create a project, copy the **direct** connection string (turn off the "pooled connection" switch; the host must not contain `-pooler`). | 5 min | Nothing. Keep the string for step 4. | Nothing yet |
+| [x] | 4 | **Sign up at render.com**, New, Blueprint, pick the GitHub repo. It reads `render.yaml` and asks for four values: `DATABASE_URL` (the Neon string), `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET` (make up a long random string now and remember it for step 5). | 15 min | The service URL, like `https://fixo-api.onrender.com` | Checks `/health`, runs the seed against Neon, fixes any deploy errors |
+| [x] | 5 | **Register the webhook in Razorpay**: Settings, Webhooks, Add. URL = `<your Render URL>/payments/webhook`, secret = the same string as in step 4, event = `payment.captured` only. | 5 min | Nothing | Nothing |
 | [ ] | 6 | **Make one real test payment.** Claude will write a one-page tester so this does not wait for the phone app (ask: "build the payment tester"). Pay with Razorpay's test card. | 10 min | A yes or no: did the booking show `CONFIRMED`? | Checks the webhook worked, runs `npm run reconcile` once against real Razorpay, fixes any mismatch with Razorpay's real payloads |
 | [ ] | 7 | **Sign up at expo.dev**, install the EAS CLI (`npm i -g eas-cli`), then in `apps/mobile` run `eas login` and `eas init`. | 10 min | Nothing | Puts your Render URL in `eas.json` |
 | [ ] | 8 | **Build the dev app and install it on your phone**: `eas build --profile development --platform android` (about 15 min of waiting), open the link it prints on your Android phone and install the APK. iPhone needs an Apple developer account; Android is far easier. | 30 min | Tell Claude when it opens | Nothing |
@@ -503,6 +503,21 @@ Limits: payments cannot run (Razorpay is native; `checkout.web.ts` throws a clea
 live in localStorage. It is a preview, not a replacement for a test on a real phone.
 Bug found by running it: after login the screen stayed blank until a reload (fixed in `HomeRedirect.tsx` and by
 remounting the navigator on sign-in/out in `_layout.tsx`).
+
+### Deployment progress and decisions (Tue 15 Dec)
+- **Done:** GitHub repo `https://github.com/nikhil-khulbe/service-booking` (public; first CI run passed). Razorpay test keys made (IP whitelist turned off so Render can call Razorpay; the test Key Id is in `apps/mobile/eas.json`, the secret only in Render and the gitignored `apps/api/.env`). Neon database created. API live on Render at **`https://fixo-api-op8g.onrender.com`** (`/health` returns `db: up`), seeded with 10 services, 8 providers, 2 customers. Razorpay webhook registered for `payment.captured`.
+- **Deploy fixes:** the reconcile cron was removed from `render.yaml` (Render has no free cron plan and asked for a card; run `npm run reconcile -w @fixo/api` by hand). The Dockerfile now sets a placeholder `DATABASE_URL` for `prisma generate` only, because Render does not pass env vars to the build.
+- **App bug fixed:** `useBooking` ran with an empty id on the booking screen and hit the list endpoint; it now waits for an id.
+- **Expo Go cannot take payments:** `react-native-razorpay` is a native module. Payments need an EAS development build (steps 7 and 8).
+- **Decision: Option B, later (not now).** For step 6 and the portfolio link we will build the real app's **web build with a working Razorpay web checkout** (`checkout.web.ts` loads Razorpay's checkout script instead of throwing) and host it on **Netlify**. The same page serves step 6 (one test payment through the deployed webhook) and becomes the public demo link. To do when we start it:
+  1. Write the web checkout in `apps/mobile/src/lib/checkout.web.ts` and test it with Razorpay's test card.
+  2. Add `netlify.toml` (Expo web export as the build, the output folder as the publish dir, a redirect so deep links like `/booking/123` do not 404) and set `EXPO_PUBLIC_API_URL` to the Render URL and `EXPO_PUBLIC_RAZORPAY_KEY_ID` to the test Key Id.
+  3. Put the Netlify address in `CORS_ORIGINS` on Render.
+  4. Make one test payment and check the booking turns `CONFIRMED`; run `npm run reconcile` once against real Razorpay.
+  5. On the page, show the demo login (`asha@fixo.test`), the Razorpay test card, and a note that the first load can take about 30 seconds (Render sleeps).
+  The plain one-page payment tester (option A) is not planned.
+- **Open until then:** step 6 (one real test payment), steps 7 to 13. The Netlify site is not created yet.
+- `INTERVIEW.md` (kept local, deliberately not committed) holds interview questions and answers for this project; update its "hard and honest questions" section once the phone and payment checks are done.
 
 ### Deviations from the original spec (decided while building)
 | Change | Why |

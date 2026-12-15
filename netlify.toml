@@ -1,0 +1,17 @@
+# Netlify: the web build of the Fixo app (a public demo; payments use Razorpay TEST mode).
+# Build context is the repo root because the app imports the @fixo/shared workspace.
+# Both EXPO_PUBLIC_ values are public by design (they end up in the browser bundle). Never put a secret here.
+[build]
+  command = "npm ci && npm run export:web -w @fixo/mobile"
+  publish = "apps/mobile/dist-web"
+
+[build.environment]
+  NODE_VERSION = "22"
+  EXPO_PUBLIC_API_URL = "https://fixo-api-op8g.onrender.com"
+  EXPO_PUBLIC_RAZORPAY_KEY_ID = "rzp_test_UCGIOMP4iMVhiV"
+
+# Single-page app: every path (for example /booking/123) must serve index.html.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
