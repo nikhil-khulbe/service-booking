@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgres:16
+    container_name: fixo-db
+    environment:
+      POSTGRES_USER: fixo
+      POSTGRES_PASSWORD: fixo
+      POSTGRES_DB: fixo
+    ports:
+      - "5433:5432"
+    volumes:
+      - fixo_pgdata:/var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro   # also creates fixo_test for the tests
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fixo -d fixo"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  fixo_pgdata:

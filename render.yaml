@@ -1,0 +1,43 @@
+# Render blueprint: the API plus a cron job that runs the reconcile script.
+# Database: Neon. Use Neon's DIRECT connection string (not the -pooler host) for DATABASE_URL,
+# because `prisma migrate deploy` and the booking transactions need a normal session.
+services:
+  - type: web
+    name: fixo-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+
+  - type: cron
+    name: fixo-reconcile
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerCommand: sh -c "cd /app/apps/api && npx tsx scripts/reconcile.ts"
+    schedule: "*/10 * * * *"
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false

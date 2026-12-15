@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fixo
+          POSTGRES_PASSWORD: fixo
+          POSTGRES_DB: fixo_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixo -d fixo_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://fixo:fixo@localhost:5432/fixo_test
+      JWT_ACCESS_SECRET: ci-test-secret-change-me-0123456789
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run db:generate -w @fixo/api
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run db:deploy -w @fixo/api   # applies migrations incl. no_overlap
+      - run: npm test
+      - name: Bundle the mobile app (catches broken imports and routes)
+        run: npm run export:check -w @fixo/mobile
+        env:
+          EXPO_PUBLIC_API_URL: http://localhost:3000
+          CI: '1'

@@ -1,0 +1,209 @@
+// Money is integer paise. All timestamps are UTC timestamptz.
+// Availability rules are interpreted as Asia/Kolkata (see domain/slots.ts).
+//
+// The no_overlap exclusion constraint and CHECK constraints live in raw SQL
+// migrations (Prisma cannot express them). NEVER use `prisma db push` here.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  CUSTOMER
+  PROVIDER
+}
+
+enum BookingStatus {
+  PENDING_PAYMENT
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  REFUNDED
+  EXPIRED
+}
+
+enum PaymentStatus {
+  CREATED
+  CAPTURED
+  FAILED
+  REFUND_REQUESTED
+  REFUNDED
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String
+  email        String   @unique
+  phone        String?
+  passwordHash String   @map("password_hash")
+  role         Role
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  provider      Provider?
+  bookings      Booking[]
+  pushTokens    PushToken[]
+  refreshTokens RefreshToken[]
+
+  @@map("users")
+}
+
+model Provider {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @unique @map("user_id") @db.Uuid
+  bio         String   @default("")
+  city        String
+  ratingAvg   Decimal  @default(0) @map("rating_avg") @db.Decimal(3, 2)
+  ratingCount Int      @default(0) @map("rating_count")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  services     ProviderService[]
+  availability AvailabilityRule[]
+  bookings     Booking[]
+
+  @@map("providers")
+}
+
+model Service {
+  id             String @id @default(uuid()) @db.Uuid
+  name           String
+  category       String
+  durationMin    Int    @map("duration_min")
+  basePricePaise Int    @map("base_price_paise")
+
+  providers ProviderService[]
+  bookings  Booking[]
+
+  @@index([category])
+  @@map("services")
+}
+
+model ProviderService {
+  providerId String @map("provider_id") @db.Uuid
+  serviceId  String @map("service_id") @db.Uuid
+  pricePaise Int    @map("price_paise")
+
+  provider Provider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  service  Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@id([providerId, serviceId])
+  @@map("provider_services")
+}
+
+// Weekly rules in Asia/Kolkata local time. weekday: 0 = Sunday .. 6 = Saturday.
+// Times are minutes since local midnight (0..1440) instead of `time` columns:
+// simpler slot math, no Date/Time conversion pitfalls in Prisma.
+model AvailabilityRule {
+  id          String @id @default(uuid()) @db.Uuid
+  providerId  String @map("provider_id") @db.Uuid
+  weekday     Int
+  startMinute Int    @map("start_minute")
+  endMinute   Int    @map("end_minute")
+
+  provider Provider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@index([providerId, weekday])
+  @@map("availability_rules")
+}
+
+model Booking {
+  id             String        @id @default(uuid()) @db.Uuid
+  customerId     String        @map("customer_id") @db.Uuid
+  providerId     String        @map("provider_id") @db.Uuid
+  serviceId      String        @map("service_id") @db.Uuid
+  startAt        DateTime      @map("start_at") @db.Timestamptz(3)
+  endAt          DateTime      @map("end_at") @db.Timestamptz(3)
+  status         BookingStatus @default(PENDING_PAYMENT)
+  amountPaise    Int           @map("amount_paise")
+  address        String
+  expiresAt      DateTime?     @map("expires_at") @db.Timestamptz(3)
+  idempotencyKey String?       @map("idempotency_key")
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  customer User     @relation(fields: [customerId], references: [id])
+  provider Provider @relation(fields: [providerId], references: [id])
+  service  Service  @relation(fields: [serviceId], references: [id])
+  payments Payment[]
+  review   Review?
+
+  @@unique([customerId, idempotencyKey])
+  @@index([providerId, startAt])
+  @@index([status, expiresAt])
+  @@index([customerId])
+  @@map("bookings")
+}
+
+model Payment {
+  id                  String        @id @default(uuid()) @db.Uuid
+  bookingId           String        @map("booking_id") @db.Uuid
+  razorpayOrderId     String        @unique @map("razorpay_order_id")
+  razorpayPaymentId   String?       @unique @map("razorpay_payment_id")
+  status              PaymentStatus @default(CREATED)
+  amountPaise         Int           @map("amount_paise")
+  refundId            String?       @map("refund_id")
+  createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  booking Booking @relation(fields: [bookingId], references: [id])
+
+  @@index([bookingId])
+  @@map("payments")
+}
+
+model WebhookEvent {
+  eventId     String    @id @map("event_id")
+  type        String
+  payload     Json
+  processedAt DateTime? @map("processed_at") @db.Timestamptz(3)
+  receivedAt  DateTime  @default(now()) @map("received_at") @db.Timestamptz(3)
+
+  @@map("webhook_events")
+}
+
+model Review {
+  id        String   @id @default(uuid()) @db.Uuid
+  bookingId String   @unique @map("booking_id") @db.Uuid
+  rating    Int
+  comment   String   @default("")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@map("reviews")
+}
+
+model PushToken {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  token     String   @unique
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_tokens")
+}
+
+// familyId groups a rotation chain; reuse of a revoked token revokes the family.
+model RefreshToken {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  familyId     String    @map("family_id") @db.Uuid
+  tokenHash    String    @unique @map("token_hash")
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(3)
+  replacedById String?   @map("replaced_by_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}

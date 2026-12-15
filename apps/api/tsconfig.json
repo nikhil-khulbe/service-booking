@@ -1,0 +1,7 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["src", "prisma", "tests", "scripts", "vitest.config.ts", "tsup.config.ts"]
+}

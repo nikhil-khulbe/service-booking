@@ -1,0 +1,21 @@
+meta {
+  name: Providers for service
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/services/{{serviceId}}/providers
+  body: none
+  auth: none
+}
+
+script:post-response {
+  if (res.status === 200 && res.body.providers.length > 0) {
+    bru.setVar("providerId", res.body.providers[0].id);
+  }
+}
+
+assert {
+  res.status: eq 200
+}

@@ -1,0 +1,18 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+.expo/
+.vscode/
+.idea/
+
+# local embedded Postgres data
+apps/api/.pgdata/
+apps/api/src/generated/
+
+# Expo generated
+expo-env.d.ts

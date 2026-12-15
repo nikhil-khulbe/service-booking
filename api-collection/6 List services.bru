@@ -1,0 +1,25 @@
+meta {
+  name: List services
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/services?category=Appliance Repair
+  body: none
+  auth: none
+}
+
+params:query {
+  category: Appliance Repair
+}
+
+script:post-response {
+  if (res.status === 200 && res.body.services.length > 0) {
+    bru.setVar("serviceId", res.body.services[0].id);
+  }
+}
+
+assert {
+  res.status: eq 200
+}
