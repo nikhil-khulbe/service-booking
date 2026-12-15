@@ -1,9 +1,12 @@
 # Netlify: the web build of the Fixo app (a public demo; payments use Razorpay TEST mode).
-# Build context is the repo root because the app imports the @fixo/shared workspace.
+# Netlify auto-detects the Expo app and sets the base directory to apps/mobile, and `publish` is relative
+# to the base. So the base is pinned here, the build steps up to the repo root (the app imports the
+# @fixo/shared workspace), and publish is relative to apps/mobile.
 # Both EXPO_PUBLIC_ values are public by design (they end up in the browser bundle). Never put a secret here.
 [build]
-  command = "npm ci && npm run export:web -w @fixo/mobile"
-  publish = "apps/mobile/dist-web"
+  base = "apps/mobile"
+  command = "cd ../.. && npm ci && npm run export:web -w @fixo/mobile"
+  publish = "dist-web"
 
 [build.environment]
   NODE_VERSION = "22"
