@@ -13,7 +13,10 @@ COPY packages/shared/package.json packages/shared/
 RUN npm ci --workspace @fixo/api --workspace @fixo/shared --include-workspace-root
 COPY packages/shared packages/shared
 COPY apps/api apps/api
-RUN npm run db:generate -w @fixo/api && npm run build -w @fixo/api
+# prisma.config.ts insists on DATABASE_URL even though `prisma generate` never connects, and Render
+# does not pass service env vars to the build. A placeholder, set for this one command only.
+RUN DATABASE_URL="postgresql://build:build@localhost:5432/build" npm run db:generate -w @fixo/api \
+ && npm run build -w @fixo/api
 
 FROM base AS runtime
 ENV NODE_ENV=production
