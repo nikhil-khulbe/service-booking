@@ -24,20 +24,5 @@ services:
       - key: RAZORPAY_WEBHOOK_SECRET
         sync: false
 
-  - type: cron
-    name: fixo-reconcile
-    runtime: docker
-    dockerfilePath: ./Dockerfile
-    dockerCommand: sh -c "cd /app/apps/api && npx tsx scripts/reconcile.ts"
-    schedule: "*/10 * * * *"
-    envVars:
-      - key: NODE_ENV
-        value: production
-      - key: DATABASE_URL
-        sync: false
-      - key: JWT_ACCESS_SECRET
-        generateValue: true
-      - key: RAZORPAY_KEY_ID
-        sync: false
-      - key: RAZORPAY_KEY_SECRET
-        sync: false
+# No cron service here: Render has no free plan for cron jobs and asks for a card.
+# Run the reconcile script by hand (`npm run reconcile -w @fixo/api`) or from a scheduled GitHub Action.

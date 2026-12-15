@@ -463,7 +463,7 @@ Checked CI portability (lockfile has Linux and Windows embedded-Postgres package
 - 215 tests pass (up from 190). I broke the code two ways to check the tests notice: the webhook not refunding (5 tests fail), and `issueRefund` ignoring the status guard (first missed, so I added guard tests; now 2 fail).
 
 ### Day 14 (Mon 28 Dec): code done, deploy waiting on you
-- `Dockerfile` (repo root, multi-stage, runs `prisma migrate deploy` then the API), `.dockerignore`, `render.yaml` (web service plus a reconcile cron every 10 minutes). **Not built with Docker** (not installed). What I did check: `npm run build -w @fixo/api` produces `dist/index.js`, and running it with `NODE_ENV=production` against the local database answers `/health` and `/services`.
+- `Dockerfile` (repo root, multi-stage, runs `prisma migrate deploy` then the API), `.dockerignore`, `render.yaml` (web service only; the reconcile cron was removed because Render has no free cron plan and asks for a card, so reconcile is run by hand). **Not built with Docker** (not installed). What I did check: `npm run build -w @fixo/api` produces `dist/index.js`, and running it with `NODE_ENV=production` against the local database answers `/health` and `/services`.
 - **Still needs you:** Razorpay test keys, a Render account, a Neon database (use its direct, non-pooler connection string), then register the webhook URL for `payment.captured` and make one real payment.
 
 ### Week 4 backend, pulled forward (done while Day 14 waits on accounts)
@@ -603,7 +603,7 @@ No box in section 16 is ticked yet because each one needs something that has not
 All the code the plan asks for is written. What remains cannot be done without your accounts, keys or a phone. In this order:
 
 1. **Commit and push to a new GitHub repo** so CI runs for the first time (there are no commits yet). Expect to fix a few things CI finds: it has never run, and it runs Postgres 16 while local is newer.
-2. **Razorpay test keys**, a **Neon** database and a **Render** account. Deploy with `render.yaml` (web service plus a reconcile cron). Set `RAZORPAY_*`, `DATABASE_URL` (Neon's direct host), then register `https://<your-service>.onrender.com/payments/webhook` in Razorpay for `payment.captured`, and use the same webhook secret.
+2. **Razorpay test keys**, a **Neon** database and a **Render** account. Deploy with `render.yaml` (web service only; no cron, see Day 14). Set `RAZORPAY_*`, `DATABASE_URL` (Neon's direct host), then register `https://<your-service>.onrender.com/payments/webhook` in Razorpay for `payment.captured`, and use the same webhook secret.
 3. **Make one real test payment** through the deployed API and watch it confirm through the webhook. Then run `npm run reconcile -w @fixo/api` once to check the REST calls (fetch payments, refund) against real Razorpay.
 4. **`npx eas-cli init`**, put your API URL in `eas.json`, build the development client (`eas build --profile development --platform android`), and run the app on your phone. Walk the whole journey once and write down every rough edge: this is the first time any screen runs.
 5. **Screenshots, the 2-minute demo video, an EAS preview APK, the GitHub release, the resume update.** The README is written (see below); it needs screenshots and your real numbers.

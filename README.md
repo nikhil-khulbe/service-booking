@@ -106,7 +106,7 @@ The tests are checked by breaking the code on purpose: dropping `no_overlap` mak
 ## Known limits
 
 - Never run against real Razorpay or on a real phone yet (see PLAN.md).
-- Render's free tier sleeps, which pauses the sweeper; the reconcile cron and the sweeper's startup run are the backstop.
+- Render's free tier sleeps, which pauses the sweeper; the reconcile script (run by hand, since Render's free plan has no cron jobs) and the sweeper's startup run are the backstop.
 - The auth rate limiter is in memory (per instance).
 - A booking hold cannot be resumed after leaving the pay screen; it lapses in 10 minutes.
 - Single city, no chat, no coupons, no provider KYC.
