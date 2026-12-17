@@ -1,10 +1,67 @@
-# Fixo: home-service booking
+<div align="center">
+
+# 🔧 Fixo: Home-Service Booking
+
+**A home-service booking app with payments, built so a slot can never be booked twice.**
+
+![React Native](https://img.shields.io/badge/React_Native-Expo-000020?style=flat-square&logo=expo&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Express](https://img.shields.io/badge/Express-5-000000?style=flat-square&logo=express&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+![Prisma](https://img.shields.io/badge/Prisma-2D3748?style=flat-square&logo=prisma&logoColor=white)
+![Razorpay](https://img.shields.io/badge/Razorpay-Test_mode-0C2451?style=flat-square&logo=razorpay&logoColor=white)
+![CI](https://img.shields.io/badge/CI-GitHub_Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white)
+
+[🌐 Live demo](https://serviceboking.netlify.app/) · [📖 Run it locally](#%EF%B8%8F-setup-and-installation) · [🧪 The five tests that matter](#the-five-tests-that-matter)
+
+</div>
+
+---
+
+## 📌 Project Description
+
+**Fixo** lets customers pick a home service, choose a provider and a time slot, pay with Razorpay and track the booking, while providers set their weekly hours and complete jobs.
+
+**Core objectives**
+
+- **Correctness under concurrency:** the database, not the app code, guarantees that no slot is booked twice.
+- **Trustworthy payments:** bookings are confirmed by signed webhooks, never by the client, and late payments are refunded automatically.
+- **Clear business rules:** one booking state machine, retry-safe requests and refresh-token rotation for customer and provider roles.
+
+## ✨ Key Features
+
+- 🔒 **No double booking:** a Postgres exclusion constraint rejects overlapping bookings. Of 20 concurrent requests for one slot, exactly one succeeds.
+- 💳 **Razorpay payments (test mode)** with signature-verified, idempotent webhooks: replayed events cannot confirm a booking twice.
+- 💸 **Automatic refunds** for payments that arrive after the hold expired, with a reconcile script as backstop.
+- 🔁 **Booking state machine** with illegal transitions rejected as 409 errors.
+- 🔑 **JWT auth with refresh-token rotation** for customer and provider roles.
+- 🔔 Push notifications, reviews with an exactly-maintained rating average, a provider availability editor, rate limiting and OpenAPI docs at /docs.
+- 🧪 **250+ API tests** run against a real Postgres, with GitHub Actions CI.
+
+## 🛠️ Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Mobile app | React Native (Expo SDK 58), Expo Router, TanStack Query, TypeScript |
+| Backend API | Node.js, Express 5, TypeScript (strict), zod, node-cron, pino |
+| Database | PostgreSQL with Prisma 7 (raw SQL where Postgres does the work) |
+| Payments | Razorpay (test mode) |
+| Shared code | A shared package of zod schemas, DTO types and error codes |
+| CI and hosting | GitHub Actions, Render (API), Neon (Postgres), Netlify (web demo) |
+
+## 🖼️ Live Demo
+
+Open the [live demo](https://serviceboking.netlify.app/) to try the booking flow. It runs on free hosting, so the first request can take up to a minute.
+
+---
+
+## 🧭 Overview
 
 Customers pick a home service, choose a provider and a time slot, pay with Razorpay, and track the booking. Providers set their weekly hours and complete jobs.
 
 **The idea:** the database, not the app code, guarantees that no slot is booked twice. A Postgres exclusion constraint rejects overlapping bookings, and a test fires 20 parallel requests at one slot to prove it: exactly one `201`, nineteen `409 SLOT_TAKEN`.
 
-> Status: the API is complete and tested. The mobile app is written and bundles, but has not yet been run on a device, and nothing is deployed yet. See [PLAN.md](PLAN.md) section 20 for exactly what is verified and what is not. Screenshots and the demo video are still to come.
+**Status:** the API is complete and tested, and a live demo is deployed. See PLAN.md section 20 for exactly what is verified and what is not.
 
 ## What is in it
 
@@ -56,7 +113,9 @@ packages/shared zod schemas, DTO types and error codes used by both
 api-collection  Bruno collection
 ```
 
-## Run it locally
+## ⚙️ Setup and Installation
+
+### Run it locally
 
 You need Node 20+ and either Docker or the bundled embedded Postgres.
 
